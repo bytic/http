@@ -31,6 +31,24 @@ composer require bytic/http
 
 ## Usage
 
+### Symfony request helper
+
+Use `symfony_request()` when a service expects a Symfony HttpFoundation request.
+It unwraps the current ByTIC PSR request and passes Symfony requests through unchanged.
+You can also supply a request explicitly with `symfony_request($request)`.
+
+```php
+$result = $captchaManager->verifyRequest(symfony_request());
+```
+
+For an explicit request, you can call the utility directly.
+
+```php
+use Nip\Http\Utility\Request;
+
+$result = $captchaManager->verifyRequest(Request::ensureSymfony($request));
+```
+
 ### Basic Kernel Usage
 
 ```php

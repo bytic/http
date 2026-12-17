@@ -10,8 +10,8 @@ use Nip\Http\Kernel\Event\RequestEvent;
 use Nip\Http\Kernel\Event\ResponseEvent;
 use Nip\Http\Kernel\Event\TerminateEvent;
 use Nip\Http\Kernel\Traits\HandleExceptionsTrait;
-use Nip\Http\Request\BaseRequest;
 use Nip\Http\Request\PsrRequest;
+use Nip\Http\Utility\Request as RequestUtility;
 use Nip\Http\ServerMiddleware\Dispatcher;
 use Nip\Http\ServerMiddleware\Traits\HasServerMiddleware;
 use Nip\Router\Middleware\RouteResolverMiddleware;
@@ -201,9 +201,7 @@ class Kernel implements KernelInterface
      */
     protected function handleRaw(Request $request, $type = self::MAIN_REQUEST)
     {
-        $symfonyRequest = $request instanceof BaseRequest
-            ? $request->getSymfonyRequest()
-            : $request;
+        $symfonyRequest = RequestUtility::ensureSymfony($request);
         $psrRequest = new PsrRequest($symfonyRequest, false);
         $psrResponse = (new Dispatcher($this->middleware, $this->getApplication()->getContainer()))
             ->dispatch($psrRequest);
