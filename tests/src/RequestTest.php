@@ -123,14 +123,14 @@ class RequestTest extends AbstractTest
             'file1' => [
                 'name' => 'MyFile.txt',
                 'type' => 'text/plain',
-                'tmp_name' => TEST_FIXTURE_PATH.'/Request/php1h4j1o',
+                'tmp_name' => TEST_FIXTURE_PATH . '/Request/php1h4j1o',
                 'error' => UPLOAD_ERR_OK,
                 'size' => 123,
             ],
             'file2' => [
                 'name' => 'MyFile.jpg',
                 'type' => 'image/jpeg',
-                'tmp_name' => TEST_FIXTURE_PATH.'/Request/php1h4j1o',
+                'tmp_name' => TEST_FIXTURE_PATH . '/Request/php1h4j1o',
                 'error' => UPLOAD_ERR_OK,
                 'size' => 300,
             ],
