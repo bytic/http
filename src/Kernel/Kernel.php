@@ -9,6 +9,7 @@ use Nip\Http\Kernel\Event\FinishRequestEvent;
 use Nip\Http\Kernel\Event\RequestEvent;
 use Nip\Http\Kernel\Event\ResponseEvent;
 use Nip\Http\Kernel\Event\TerminateEvent;
+use Nip\Http\Kernel\Middleware\ControllerMiddleware;
 use Nip\Http\Request\PsrRequest;
 use Nip\Http\Request\SymfonyRequest as BaseNipRequest;
 use Nip\Request as NipRequest;
@@ -18,6 +19,7 @@ use Nip\Http\ServerMiddleware\Traits\HasServerMiddleware;
 use Nip\Router\Middleware\RouteResolverMiddleware;
 use Nip\Router\Router;
 use Nip\Session\Middleware\StartSession;
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
@@ -34,6 +36,7 @@ use WeakMap;
  */
 class Kernel implements KernelInterface, TerminableInterface
 {
+    use Traits\CallsControllers;
     use Traits\HandleExceptions;
     use Traits\HasApplication;
     use Traits\HasEventDispatcher;
@@ -244,15 +247,41 @@ class Kernel implements KernelInterface, TerminableInterface
     protected function handleRaw(Request $request, $type = self::MAIN_REQUEST)
     {
         $symfonyRequest = RequestUtility::ensureSymfony($request);
+        if ($symfonyRequest->attributes->has('_controller')) {
+            // The controller is already known, as in sub-requests made by Symfony bundles
+            return $this->callController($symfonyRequest, $type);
+        }
+
         $psrRequest = new PsrRequest($symfonyRequest, false);
-        $psrResponse = (new Dispatcher($this->middleware, $this->getApplication()->getContainer()))
+        $psrResponse = (new Dispatcher($this->middlewareFor($symfonyRequest, $type), $this->getApplication()->getContainer()))
             ->dispatch($psrRequest);
 
         if ($psrResponse instanceof Response) {
             return $psrResponse;
         }
 
-        return (new HttpFoundationFactory())->createResponse($psrResponse);
+        return $this->getResponseBridge()->toSymfony($psrResponse)
+            ?? (new HttpFoundationFactory())->createResponse($psrResponse);
+    }
+
+    /**
+     * Adds the call to Symfony controllers just before the ByTIC action dispatcher,
+     * so that both kinds of routes go through the same middleware.
+     */
+    private function middlewareFor(Request $request, int $type): array
+    {
+        $middleware = $this->middleware;
+        $position = array_search(ActionDispatcherMiddleware::class, $middleware, true);
+        if ($position === false) {
+            return $middleware;
+        }
+
+        $controllers = new ControllerMiddleware(
+            fn (ServerRequestInterface $psrRequest) => $this->callControllerFromMiddleware($psrRequest, $request, $type)
+        );
+        array_splice($middleware, $position, 0, [$controllers]);
+
+        return $middleware;
     }
 
     /**

@@ -116,11 +116,20 @@ $kernel->getEventDispatcher()->addSubscriber(new ResponseHeadersSubscriber());
 - `KernelEvents::TERMINATE` - Dispatched after response is sent
 
 The kernel dispatches Symfony's own event objects. The classes in `Nip\Http\Kernel\Event` are other names for them, so
-a listener can use either. `kernel.controller`, `kernel.controller_arguments` and `kernel.view` are not dispatched,
-because controllers are called by the dispatcher middleware.
+a listener can use either. `kernel.controller`, `kernel.controller_arguments` and `kernel.view` are dispatched for
+Symfony controllers only, see below.
 
 If the application container has an `event_dispatcher` service, the kernel uses it. Listeners registered by ByTIC
 packages and Symfony bundles are then called for every request.
+
+### Symfony Controllers
+
+A route with a `_controller` calls that controller the way Symfony does, with its events and argument resolvers. Other
+routes go to the ByTIC action dispatcher. Both run at the end of the same middleware, in the place of
+`ActionDispatcherMiddleware`.
+
+If the application container has the `controller_resolver` and `argument_resolver` services of FrameworkBundle, the kernel
+uses them.
 
 ### Middleware (Backward Compatible)
 

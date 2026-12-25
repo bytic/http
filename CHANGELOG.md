@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Kernel::handle()` accepts a plain HttpFoundation request and converts it to a ByTIC request
 - Added `Request::createFromBase()` to build a ByTIC request from any HttpFoundation request
 
+#### Symfony controllers
+- Routes with a `_controller` call it after the existing middleware, with the `kernel.controller`,
+  `kernel.controller_arguments` and `kernel.view` events
+- Fixed `ArgumentResolver`, which could not be loaded because it extended a final class of Symfony
+
 #### Event System (Symfony-compliant)
 - Added Symfony EventDispatcher integration to HTTP Kernel
 - Implemented kernel event classes:
