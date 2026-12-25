@@ -174,22 +174,22 @@ class Kernel implements KernelInterface, TerminableInterface
 
         // Push request to stack for tracking
         $this->pushRequest($request);
-        
+
         try {
             $this->getApplication()->share('request', $request);
-            
+
             // Dispatch REQUEST event (Symfony way)
             $event = new RequestEvent($request, $type);
             $this->dispatchEvent($event, KernelEvents::REQUEST);
-            
+
             // If a response was set during the REQUEST event, return it
             if ($event->hasResponse()) {
                 return $this->filterResponse($event->getResponse(), $request, $type);
             }
-            
+
             // Handle via middleware (backward compatible)
             $response = $this->handleRaw($request, $type);
-            
+
             // Filter response through event system
             return $this->filterResponse($response, $request, $type);
         } catch (Exception $e) {
@@ -265,10 +265,10 @@ class Kernel implements KernelInterface, TerminableInterface
         // Dispatch TERMINATE event (Symfony way)
         $event = new TerminateEvent($request, $response);
         $this->dispatchEvent($event, KernelEvents::TERMINATE);
-        
+
         // Terminate middleware (backward compatible)
         $this->terminateMiddleware($request, $response);
-        
+
         // Terminate application
         $this->getApplication()->terminate();
     }

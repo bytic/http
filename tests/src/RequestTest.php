@@ -11,7 +11,6 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  */
 class RequestTest extends AbstractTest
 {
-
     /**
      * @var \Nip\Request
      */
@@ -142,7 +141,8 @@ class RequestTest extends AbstractTest
         static::assertInstanceOf(
             UploadedFile::class,
             $request->files->get('file2'),
-            '::fromGlobals() uses values from $_FILES');
+            '::fromGlobals() uses values from $_FILES'
+        );
     }
 
     public function testIsMalicious()
