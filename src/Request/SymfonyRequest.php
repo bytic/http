@@ -26,6 +26,28 @@ class SymfonyRequest extends FoundationRequest implements ArrayAccess, BaseReque
      */
     protected $http;
 
+    /**
+     * Build a ByTIC request from any HttpFoundation request.
+     *
+     * The parameter bags are shared, not copied, so attributes set while the
+     * request is handled stay visible on the request passed in.
+     */
+    public static function createFromBase(FoundationRequest $request): static
+    {
+        if ($request instanceof static) {
+            return $request;
+        }
+
+        $new = new static();
+        foreach (get_object_vars($request) as $property => $value) {
+            if (property_exists(FoundationRequest::class, $property)) {
+                $new->{$property} = $value;
+            }
+        }
+
+        return $new;
+    }
+
     public function getPRSRequest(): PsrRequest
     {
         return $this->getPSRRequest();

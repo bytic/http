@@ -11,7 +11,6 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  */
 class RequestTest extends AbstractTest
 {
-
     /**
      * @var \Nip\Request
      */
@@ -124,14 +123,14 @@ class RequestTest extends AbstractTest
             'file1' => [
                 'name' => 'MyFile.txt',
                 'type' => 'text/plain',
-                'tmp_name' => TEST_FIXTURE_PATH.'/Request/php1h4j1o',
+                'tmp_name' => TEST_FIXTURE_PATH . '/Request/php1h4j1o',
                 'error' => UPLOAD_ERR_OK,
                 'size' => 123,
             ],
             'file2' => [
                 'name' => 'MyFile.jpg',
                 'type' => 'image/jpeg',
-                'tmp_name' => TEST_FIXTURE_PATH.'/Request/php1h4j1o',
+                'tmp_name' => TEST_FIXTURE_PATH . '/Request/php1h4j1o',
                 'error' => UPLOAD_ERR_OK,
                 'size' => 300,
             ],
@@ -142,7 +141,8 @@ class RequestTest extends AbstractTest
         static::assertInstanceOf(
             UploadedFile::class,
             $request->files->get('file2'),
-            '::fromGlobals() uses values from $_FILES');
+            '::fromGlobals() uses values from $_FILES'
+        );
     }
 
     public function testIsMalicious()
@@ -158,5 +158,35 @@ class RequestTest extends AbstractTest
     {
         parent::setUp();
         $this->request = new Request();
+    }
+
+    public function testCreateFromBaseKeepsRequestState()
+    {
+        $base = \Symfony\Component\HttpFoundation\Request::create(
+            '/path?q=1',
+            'POST',
+            ['name' => 'value'],
+            ['cookie' => 'c'],
+            [],
+            ['HTTP_X_TEST' => 'yes'],
+            '{"a":1}'
+        );
+        $base->setLocale('ro');
+
+        $request = Request::createFromBase($base);
+
+        self::assertInstanceOf(Request::class, $request);
+        self::assertSame('1', $request->query->get('q'));
+        self::assertSame('value', $request->request->get('name'));
+        self::assertSame('c', $request->cookies->get('cookie'));
+        self::assertSame('yes', $request->headers->get('X-Test'));
+        self::assertSame('{"a":1}', $request->getContent());
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('ro', $request->getLocale());
+
+        $request->attributes->set('_route', 'home');
+        self::assertSame('home', $base->attributes->get('_route'));
+
+        self::assertSame($request, Request::createFromBase($request));
     }
 }

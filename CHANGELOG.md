@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Symfony front controller support
+- `Kernel` implements Symfony's `TerminableInterface`, so `symfony/runtime` calls `terminate()` after sending the response
+- `Kernel::handle()` accepts a plain HttpFoundation request and converts it to a ByTIC request
+- Added `Request::createFromBase()` to build a ByTIC request from any HttpFoundation request
+
 #### Event System (Symfony-compliant)
 - Added Symfony EventDispatcher integration to HTTP Kernel
 - Implemented kernel event classes:
@@ -57,6 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `RequestEventTest` - Tests for request event functionality
 - Added `ResponseEventTest` - Tests for response event functionality
 - Added `ExceptionEventTest` - Tests for exception event functionality
+
+### Fixed
+
+- JSON error responses no longer crash with a `TypeError`
+- Unknown routes return 404 and wrong HTTP methods return 405, instead of 500
 
 ### Changed
 
