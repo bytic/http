@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Symfony controllers
 - Routes with a `_controller` call it after the existing middleware, with the `kernel.controller`,
   `kernel.controller_arguments` and `kernel.view` events
+- ByTIC controllers get the same events and arguments, with a version of `bytic/dispatcher` that supports it
 - Fixed `ArgumentResolver`, which could not be loaded because it extended a final class of Symfony
 
 #### Event System (Symfony-compliant)

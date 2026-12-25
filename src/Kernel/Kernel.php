@@ -271,17 +271,40 @@ class Kernel implements KernelInterface, TerminableInterface
     private function middlewareFor(Request $request, int $type): array
     {
         $middleware = $this->middleware;
-        $position = array_search(ActionDispatcherMiddleware::class, $middleware, true);
-        if ($position === false) {
+        foreach (array_values($middleware) as $position => $item) {
+            if ($item !== ActionDispatcherMiddleware::class && !is_a($item, ActionDispatcherMiddleware::class, true)) {
+                continue;
+            }
+
+            $controllers = new ControllerMiddleware(
+                fn (ServerRequestInterface $psr) => $this->callControllerFromMiddleware($psr, $request, $type)
+            );
+            $actions = $this->prepareActionDispatcher($item, $request, $type);
+            array_splice($middleware, $position, 1, [$controllers, $actions]);
+            break;
+        }
+
+        return $middleware;
+    }
+
+    /**
+     * The dispatcher finds the ByTIC controller, and this kernel calls it. Older
+     * versions of bytic/dispatcher do both.
+     */
+    private function prepareActionDispatcher(mixed $middleware, Request $request, int $type): mixed
+    {
+        $container = $this->getApplication()->getContainer();
+        if (is_string($middleware) && $container !== null) {
+            $middleware = $container->get($middleware);
+        }
+        if (!is_object($middleware) || !method_exists($middleware, 'withControllerCaller')) {
             return $middleware;
         }
 
-        $controllers = new ControllerMiddleware(
-            fn (ServerRequestInterface $psrRequest) => $this->callControllerFromMiddleware($psrRequest, $request, $type)
+        return $middleware->withControllerCaller(
+            fn (callable $controller, ServerRequestInterface $psr)
+                => $this->callControllerFromMiddleware($psr, $request, $type, $controller)
         );
-        array_splice($middleware, $position, 0, [$controllers]);
-
-        return $middleware;
     }
 
     /**

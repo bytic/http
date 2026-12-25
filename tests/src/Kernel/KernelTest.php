@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent as SymfonyResponseEvent;
 use Symfony\Component\HttpKernel\Event\ViewEvent;
 use Symfony\Component\HttpKernel\Exception\ControllerDoesNotReturnResponseException;
@@ -156,11 +157,24 @@ class KernelTest extends AbstractTest
                 $events[$name] = $event->getRequest()->attributes->get('_route');
             });
         }
+        // As the listener of the #[Cache] attribute does
+        $kernel->getEventDispatcher()->addListener(
+            KernelEvents::CONTROLLER_ARGUMENTS,
+            fn ($event) => $event->getRequest()->attributes->set('_added', 'value')
+        );
+        $added = null;
+        $kernel->getEventDispatcher()->addListener(
+            KernelEvents::RESPONSE,
+            function ($event) use (&$added) {
+                $added = $event->getRequest()->attributes->get('_added');
+            }
+        );
 
         $response = $kernel->handle(SymfonyRequest::create('/symfony/5'));
 
         self::assertSame('5 from middleware', $response->getContent());
         self::assertSame('yes', $response->headers->get('X-Middleware'));
+        self::assertSame('value', $added);
         self::assertSame(['kernel.controller', 'kernel.controller_arguments', 'kernel.response'], array_keys($events));
         self::assertSame(['symfony'], array_values(array_unique($events)));
         self::assertNull($kernel->getRequestStack()->getCurrentRequest());
@@ -210,10 +224,68 @@ class KernelTest extends AbstractTest
         self::assertFalse($response->headers->has('X-Middleware'));
     }
 
+    public function testKernelCallsTheControllersOfTheDispatcher(): void
+    {
+        $controller = new class () {
+            public array $calls = [];
+
+            public function show(string $id)
+            {
+            }
+
+            public function callAction($method, $parameters = [])
+            {
+                $this->calls[] = [$method, $parameters];
+
+                return new Response('called');
+            }
+        };
+        $kernel = $this->newKernelWithRoutes();
+        $kernel->getApplication()->share(
+            ActionDispatcherMiddleware::class,
+            new class ($controller) implements MiddlewareInterface {
+                private ?\Closure $caller = null;
+
+                public function __construct(private object $controller)
+                {
+                }
+
+                public function withControllerCaller(\Closure $caller): static
+                {
+                    $middleware = clone $this;
+                    $middleware->caller = $caller;
+
+                    return $middleware;
+                }
+
+                public function process(
+                    ServerRequestInterface $request,
+                    RequestHandlerInterface $handler
+                ): ResponseInterface {
+                    return ($this->caller)([$this->controller, 'show'], $request);
+                }
+            }
+        );
+        $event = null;
+        $kernel->getEventDispatcher()->addListener(
+            KernelEvents::CONTROLLER,
+            function (ControllerEvent $e) use (&$event) {
+                $event = $e;
+            }
+        );
+
+        $response = $kernel->handle(SymfonyRequest::create('/bytic'));
+
+        self::assertSame('called', $response->getContent());
+        self::assertSame('yes', $response->headers->get('X-Middleware'));
+        self::assertSame([['show', ['7']]], $controller->calls);
+        self::assertSame([$controller, 'show'], $event->getController());
+    }
+
     private function newKernelWithRoutes(): Kernel
     {
         $routes = [
-            '/bytic' => ['_route' => 'bytic', 'controller' => 'pages'],
+            '/bytic' => ['_route' => 'bytic', 'controller' => 'pages', 'id' => '7'],
             '/symfony/5' => ['_route' => 'symfony', 'id' => '5', '_controller' => function (SymfonyRequest $request, $id) {
                 return new Response($id . ' from ' . $request->attributes->get('from'));
             }],
