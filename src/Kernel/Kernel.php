@@ -11,6 +11,8 @@ use Nip\Http\Kernel\Event\ResponseEvent;
 use Nip\Http\Kernel\Event\TerminateEvent;
 use Nip\Http\Kernel\Traits\HandleExceptionsTrait;
 use Nip\Http\Request\PsrRequest;
+use Nip\Http\Request\SymfonyRequest as BaseNipRequest;
+use Nip\Request as NipRequest;
 use Nip\Http\Utility\Request as RequestUtility;
 use Nip\Http\ServerMiddleware\Dispatcher;
 use Nip\Http\ServerMiddleware\Traits\HasServerMiddleware;
@@ -23,13 +25,15 @@ use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\TerminableInterface;
 use Throwable;
+use WeakMap;
 
 /**
  * Class Kernel
  * @package Nip\Http\Kernel
  */
-class Kernel implements KernelInterface
+class Kernel implements KernelInterface, TerminableInterface
 {
     use Traits\HandleExceptions;
     use Traits\HasApplication;
@@ -58,6 +62,14 @@ class Kernel implements KernelInterface
      * @var array
      */
     protected $routeMiddleware = [];
+
+    /**
+     * ByTIC requests built from plain Symfony ones, so that terminate()
+     * works with the same request as handle().
+     *
+     * @var WeakMap<SymfonyRequest, NipRequest>|null
+     */
+    private ?WeakMap $convertedRequests = null;
 
     /**
      * Create a new HTTP kernel instance.
@@ -158,6 +170,8 @@ class Kernel implements KernelInterface
         int $type = HttpKernelInterface::MAIN_REQUEST,
         bool $catch = true
     ): Response {
+        $request = $this->prepareRequest($request, $type);
+
         // Push request to stack for tracking
         $this->pushRequest($request);
         
@@ -186,6 +200,29 @@ class Kernel implements KernelInterface
             // Pop request from stack
             $this->popRequest();
         }
+    }
+
+    /**
+     * Front controllers built on symfony/runtime pass a plain HttpFoundation
+     * request, while controllers and exception rendering need a ByTIC one.
+     */
+    protected function prepareRequest(SymfonyRequest $request, int $type = self::MAIN_REQUEST): SymfonyRequest
+    {
+        if ($request instanceof BaseNipRequest) {
+            return $request;
+        }
+
+        $this->convertedRequests ??= new WeakMap();
+        if (!isset($this->convertedRequests[$request])) {
+            $this->convertedRequests[$request] = NipRequest::createFromBase($request);
+        }
+        $converted = $this->convertedRequests[$request];
+
+        if ($type === self::MAIN_REQUEST) {
+            NipRequest::instance($converted);
+        }
+
+        return $converted;
     }
 
     /**
@@ -223,6 +260,8 @@ class Kernel implements KernelInterface
      */
     public function terminate(Request $request, Response $response): void
     {
+        $request = $this->convertedRequests[$request] ?? $request;
+
         // Dispatch TERMINATE event (Symfony way)
         $event = new TerminateEvent($request, $response);
         $this->dispatchEvent($event, KernelEvents::TERMINATE);

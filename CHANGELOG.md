@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Symfony front controller support
+- `Kernel` implements Symfony's `TerminableInterface`, so `symfony/runtime` calls `terminate()` after sending the response
+- `Kernel::handle()` accepts a plain HttpFoundation request and converts it to a ByTIC request
+- Added `Request::createFromBase()` to build a ByTIC request from any HttpFoundation request
+
 #### Event System (Symfony-compliant)
 - Added Symfony EventDispatcher integration to HTTP Kernel
 - Implemented kernel event classes:

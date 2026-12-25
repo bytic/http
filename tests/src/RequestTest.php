@@ -159,4 +159,34 @@ class RequestTest extends AbstractTest
         parent::setUp();
         $this->request = new Request();
     }
+
+    public function testCreateFromBaseKeepsRequestState()
+    {
+        $base = \Symfony\Component\HttpFoundation\Request::create(
+            '/path?q=1',
+            'POST',
+            ['name' => 'value'],
+            ['cookie' => 'c'],
+            [],
+            ['HTTP_X_TEST' => 'yes'],
+            '{"a":1}'
+        );
+        $base->setLocale('ro');
+
+        $request = Request::createFromBase($base);
+
+        self::assertInstanceOf(Request::class, $request);
+        self::assertSame('1', $request->query->get('q'));
+        self::assertSame('value', $request->request->get('name'));
+        self::assertSame('c', $request->cookies->get('cookie'));
+        self::assertSame('yes', $request->headers->get('X-Test'));
+        self::assertSame('{"a":1}', $request->getContent());
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('ro', $request->getLocale());
+
+        $request->attributes->set('_route', 'home');
+        self::assertSame('home', $base->attributes->get('_route'));
+
+        self::assertSame($request, Request::createFromBase($request));
+    }
 }
