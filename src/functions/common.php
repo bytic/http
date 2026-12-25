@@ -19,3 +19,14 @@ if (!function_exists('request')) {
         return $value ? $value : $default;
     }
 }
+
+if (!function_exists('symfony_request')) {
+    /**
+     * Get the Symfony request behind the current request, or behind the given one.
+     */
+    function symfony_request(
+        Nip\Http\Request\BaseRequest|Symfony\Component\HttpFoundation\Request|null $request = null
+    ): Symfony\Component\HttpFoundation\Request {
+        return Nip\Http\Utility\Request::ensureSymfony($request ?? request());
+    }
+}

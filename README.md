@@ -110,10 +110,17 @@ $kernel->getEventDispatcher()->addSubscriber(new ResponseHeadersSubscriber());
 ### Available Kernel Events
 
 - `KernelEvents::REQUEST` - Dispatched at the start of request handling
-- `KernelEvents::CONTROLLER` - Dispatched before controller execution
 - `KernelEvents::RESPONSE` - Dispatched before sending the response
 - `KernelEvents::EXCEPTION` - Dispatched when an exception occurs
+- `KernelEvents::FINISH_REQUEST` - Dispatched when the request is done, also after an error
 - `KernelEvents::TERMINATE` - Dispatched after response is sent
+
+The kernel dispatches Symfony's own event objects. The classes in `Nip\Http\Kernel\Event` are other names for them, so
+a listener can use either. `kernel.controller`, `kernel.controller_arguments` and `kernel.view` are not dispatched,
+because controllers are called by the dispatcher middleware.
+
+If the application container has an `event_dispatcher` service, the kernel uses it. Listeners registered by ByTIC
+packages and Symfony bundles are then called for every request.
 
 ### Middleware (Backward Compatible)
 

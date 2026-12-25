@@ -15,7 +15,7 @@ final class KernelEvents
      * This event allows you to create a response for a request before any
      * other code in the framework is executed.
      *
-     * @Event("Nip\Http\Kernel\Event\RequestEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\RequestEvent")
      */
     public const REQUEST = 'kernel.request';
 
@@ -24,7 +24,7 @@ final class KernelEvents
      *
      * This event allows you to replace the controller callable.
      *
-     * @Event("Nip\Http\Kernel\Event\ControllerEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\ControllerEvent")
      */
     public const CONTROLLER = 'kernel.controller';
 
@@ -33,7 +33,7 @@ final class KernelEvents
      *
      * This event allows you to change the arguments passed to the controller.
      *
-     * @Event("Nip\Http\Kernel\Event\ControllerEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\ControllerEvent")
      */
     public const CONTROLLER_ARGUMENTS = 'kernel.controller_arguments';
 
@@ -43,7 +43,7 @@ final class KernelEvents
      * This event allows you to create a response for the return value of the
      * controller.
      *
-     * @Event("Nip\Http\Kernel\Event\ViewEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\ViewEvent")
      */
     public const VIEW = 'kernel.view';
 
@@ -53,7 +53,7 @@ final class KernelEvents
      * This event allows you to modify or replace the response that will be
      * replied to the request.
      *
-     * @Event("Nip\Http\Kernel\Event\ResponseEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\ResponseEvent")
      */
     public const RESPONSE = 'kernel.response';
 
@@ -63,7 +63,7 @@ final class KernelEvents
      * This event allows you to reset the global state of the application,
      * when it was changed during the request.
      *
-     * @Event("Nip\Http\Kernel\Event\FinishRequestEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\FinishRequestEvent")
      */
     public const FINISH_REQUEST = 'kernel.finish_request';
 
@@ -72,7 +72,7 @@ final class KernelEvents
      *
      * This event allows you to run expensive post-response jobs.
      *
-     * @Event("Nip\Http\Kernel\Event\TerminateEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\TerminateEvent")
      */
     public const TERMINATE = 'kernel.terminate';
 
@@ -82,7 +82,7 @@ final class KernelEvents
      * This event allows you to create a response for a thrown exception or
      * to modify the thrown exception.
      *
-     * @Event("Nip\Http\Kernel\Event\ExceptionEvent")
+     * @Event("Symfony\Component\HttpKernel\Event\ExceptionEvent")
      */
     public const EXCEPTION = 'kernel.exception';
 }

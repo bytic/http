@@ -181,7 +181,7 @@ foreach ($scenarios as $scenario) {
         throw $scenario['exception'];
     } catch (\Throwable $e) {
         // Handle via event system
-        $event = new ExceptionEvent($request, $e, \Symfony\Component\HttpKernel\HttpKernelInterface::MAIN_REQUEST);
+        $event = new ExceptionEvent($kernel, $request, \Symfony\Component\HttpKernel\HttpKernelInterface::MAIN_REQUEST, $e);
         $kernel->getEventDispatcher()->dispatch($event, KernelEvents::EXCEPTION);
         
         if ($event->hasResponse()) {

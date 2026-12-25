@@ -17,7 +17,11 @@ class RequestEventTest extends AbstractTest
     public function testConstructor()
     {
         $request = Request::create('/test');
-        $event = new RequestEvent($request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
 
         $this->assertSame($request, $event->getRequest());
         $this->assertSame(HttpKernelInterface::MAIN_REQUEST, $event->getRequestType());
@@ -29,7 +33,11 @@ class RequestEventTest extends AbstractTest
     public function testSetResponse()
     {
         $request = Request::create('/test');
-        $event = new RequestEvent($request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
         
         $response = new Response('test');
         $event->setResponse($response);
@@ -43,19 +51,18 @@ class RequestEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         
-        $mainEvent = new RequestEvent($request, HttpKernelInterface::MAIN_REQUEST);
+        $mainEvent = new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
         $this->assertTrue($mainEvent->isMainRequest());
         
-        $subEvent = new RequestEvent($request, HttpKernelInterface::SUB_REQUEST);
+        $subEvent = new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::SUB_REQUEST
+        );
         $this->assertFalse($subEvent->isMainRequest());
-    }
-
-    public function testIsMasterRequestDeprecated()
-    {
-        $request = Request::create('/test');
-        $event = new RequestEvent($request, HttpKernelInterface::MAIN_REQUEST);
-
-        // Test deprecated method still works
-        $this->assertTrue($event->isMasterRequest());
     }
 }

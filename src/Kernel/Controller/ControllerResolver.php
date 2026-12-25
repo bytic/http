@@ -19,7 +19,7 @@ class ControllerResolver extends SymfonyControllerResolver
      *
      * @param LoggerInterface|null $logger A LoggerInterface instance
      */
-    public function __construct(LoggerInterface $logger = null)
+    public function __construct(?LoggerInterface $logger = null)
     {
         parent::__construct($logger);
     }

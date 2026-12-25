@@ -67,8 +67,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - JSON error responses no longer crash with a `TypeError`
 - Unknown routes return 404 and wrong HTTP methods return 405, instead of 500
+- Added the documented `symfony_request()` helper, which was missing
+- The Whoops debug page no longer shows response headers in its body
+- `Kernel::handle()` throws the exception when `$catch` is false, as Symfony does
 
 ### Changed
+
+#### Kernel events
+- The kernel dispatches Symfony's own event objects, so listeners from Symfony bundles work.
+  The classes in `Nip\Http\Kernel\Event` are now aliases of the Symfony ones. Listeners keep working, but code that
+  creates these events must use the Symfony constructors, and `isMasterRequest()` is gone (use `isMainRequest()`).
+- The kernel uses the `event_dispatcher` and `request_stack` services of the container when there are any
+- `KernelEvents::FINISH_REQUEST` is now dispatched
 
 #### Kernel Lifecycle
 - Enhanced `Kernel::handle()` to dispatch REQUEST, RESPONSE events
@@ -86,7 +96,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
-- `KernelEvent::isMasterRequest()` - Use `isMainRequest()` instead
 - `RequestStack::getMasterRequest()` - Use `getMainRequest()` instead
 
 ### Backward Compatibility

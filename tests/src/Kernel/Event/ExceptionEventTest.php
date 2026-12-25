@@ -20,7 +20,12 @@ class ExceptionEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         $exception = new Exception('test');
-        $event = new ExceptionEvent($request, $exception, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ExceptionEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $exception
+        );
 
         $this->assertSame($request, $event->getRequest());
         $this->assertSame($exception, $event->getThrowable());
@@ -32,7 +37,12 @@ class ExceptionEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         $exception = new Exception('test');
-        $event = new ExceptionEvent($request, $exception, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ExceptionEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $exception
+        );
 
         $newException = new RuntimeException('new test');
         $event->setThrowable($newException);
@@ -45,7 +55,12 @@ class ExceptionEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         $exception = new Exception('test');
-        $event = new ExceptionEvent($request, $exception, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ExceptionEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $exception
+        );
 
         $this->assertFalse($event->isAllowingCustomResponseCode());
         
@@ -58,7 +73,12 @@ class ExceptionEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         $exception = new Exception('test');
-        $event = new ExceptionEvent($request, $exception, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ExceptionEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $exception
+        );
 
         $response = new Response('error');
         $event->setResponse($response);

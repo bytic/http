@@ -27,9 +27,9 @@ class ArgumentResolver extends SymfonyArgumentResolver
      * @param ContainerInterface|null $container
      */
     public function __construct(
-        ArgumentMetadataFactoryInterface $argumentMetadataFactory = null,
+        ?ArgumentMetadataFactoryInterface $argumentMetadataFactory = null,
         iterable $argumentValueResolvers = [],
-        ContainerInterface $container = null
+        ?ContainerInterface $container = null
     ) {
         parent::__construct(
             $argumentMetadataFactory ?? new ArgumentMetadataFactory(),

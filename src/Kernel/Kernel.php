@@ -2,14 +2,13 @@
 
 namespace Nip\Http\Kernel;
 
-use Exception;
 use Nip\Application\ApplicationInterface;
 use Nip\Dispatcher\ActionDispatcherMiddleware;
 use Nip\Http\Kernel\Event\ExceptionEvent;
+use Nip\Http\Kernel\Event\FinishRequestEvent;
 use Nip\Http\Kernel\Event\RequestEvent;
 use Nip\Http\Kernel\Event\ResponseEvent;
 use Nip\Http\Kernel\Event\TerminateEvent;
-use Nip\Http\Kernel\Traits\HandleExceptionsTrait;
 use Nip\Http\Request\PsrRequest;
 use Nip\Http\Request\SymfonyRequest as BaseNipRequest;
 use Nip\Request as NipRequest;
@@ -162,8 +161,9 @@ class Kernel implements KernelInterface, TerminableInterface
      *
      * @param SymfonyRequest $request
      * @param int $type
-     * @param bool $catch
+     * @param bool $catch Whether to turn exceptions into a response
      * @return Response
+     * @throws Throwable When $catch is false
      */
     public function handle(
         SymfonyRequest $request,
@@ -179,7 +179,7 @@ class Kernel implements KernelInterface, TerminableInterface
             $this->getApplication()->share('request', $request);
 
             // Dispatch REQUEST event (Symfony way)
-            $event = new RequestEvent($request, $type);
+            $event = new RequestEvent($this, $request, $type);
             $this->dispatchEvent($event, KernelEvents::REQUEST);
 
             // If a response was set during the REQUEST event, return it
@@ -192,11 +192,16 @@ class Kernel implements KernelInterface, TerminableInterface
 
             // Filter response through event system
             return $this->filterResponse($response, $request, $type);
-        } catch (Exception $e) {
-            return $this->handleThrowable($e, $request, $type, $catch);
         } catch (Throwable $e) {
+            if (!$catch) {
+                throw $e;
+            }
+
             return $this->handleThrowable($e, $request, $type, $catch);
         } finally {
+            // Dispatch FINISH_REQUEST event (Symfony way)
+            $this->dispatchEvent(new FinishRequestEvent($this, $request, $type), KernelEvents::FINISH_REQUEST);
+
             // Pop request from stack
             $this->popRequest();
         }
@@ -263,7 +268,7 @@ class Kernel implements KernelInterface, TerminableInterface
         $request = $this->convertedRequests[$request] ?? $request;
 
         // Dispatch TERMINATE event (Symfony way)
-        $event = new TerminateEvent($request, $response);
+        $event = new TerminateEvent($this, $request, $response);
         $this->dispatchEvent($event, KernelEvents::TERMINATE);
 
         // Terminate middleware (backward compatible)
@@ -284,7 +289,7 @@ class Kernel implements KernelInterface, TerminableInterface
     protected function filterResponse(Response $response, Request $request, int $type): Response
     {
         // Dispatch RESPONSE event (Symfony way)
-        $event = new ResponseEvent($request, $response, $type);
+        $event = new ResponseEvent($this, $request, $type, $response);
         $this->dispatchEvent($event, KernelEvents::RESPONSE);
 
         return $event->getResponse();
@@ -303,7 +308,7 @@ class Kernel implements KernelInterface, TerminableInterface
     protected function handleThrowable(Throwable $e, Request $request, int $type, bool $catch): Response
     {
         // Dispatch EXCEPTION event (Symfony way)
-        $event = new ExceptionEvent($request, $e, $type);
+        $event = new ExceptionEvent($this, $request, $type, $e);
         $this->dispatchEvent($event, KernelEvents::EXCEPTION);
 
         // If a response was set during the EXCEPTION event, return it
