@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `ResponseEventTest` - Tests for response event functionality
 - Added `ExceptionEventTest` - Tests for exception event functionality
 
+### Fixed
+
+- JSON error responses no longer crash with a `TypeError`
+- Unknown routes return 404 and wrong HTTP methods return 405, instead of 500
+
 ### Changed
 
 #### Kernel Lifecycle
