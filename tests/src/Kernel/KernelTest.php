@@ -4,6 +4,7 @@ namespace Nip\Http\Tests\Kernel;
 
 use Mockery;
 use Nip\Dispatcher\ActionDispatcherMiddleware;
+use Nip\Dispatcher\Exceptions\ForwardException;
 use Nip\Http\Kernel\Event\FinishRequestEvent;
 use Nip\Http\Kernel\Event\RequestEvent;
 use Nip\Http\Kernel\Event\ResponseEvent;
@@ -280,6 +281,42 @@ class KernelTest extends AbstractTest
         self::assertSame('yes', $response->headers->get('X-Middleware'));
         self::assertSame([['show', ['7']]], $controller->calls);
         self::assertSame([$controller, 'show'], $event->getController());
+    }
+
+    public function testForwardOfByticControllersIsASubRequest(): void
+    {
+        if (!method_exists(ForwardException::class, 'createSubRequest')) {
+            self::markTestSkipped('Requires a bytic/dispatcher that forwards with sub-requests.');
+        }
+
+        $forwarded = \Nip\Http\Request::create('/bytic');
+        $forwarded->attributes->set('_controller', fn () => new Response('forwarded'));
+        $exception = new class ($forwarded) extends ForwardException {
+            public function __construct(private $forwarded)
+            {
+                parent::__construct();
+            }
+
+            public function createSubRequest(\Nip\Http\Request $request, callable $current): \Nip\Http\Request
+            {
+                return $this->forwarded;
+            }
+        };
+        $request = \Nip\Http\Request::create('/bytic');
+        $request->attributes->set('_controller', fn () => throw $exception);
+
+        $kernel = $this->newKernelWithRoutes();
+        $types = [];
+        $kernel->getEventDispatcher()->addListener(
+            KernelEvents::RESPONSE,
+            function (ResponseEvent $event) use (&$types) {
+                $types[] = $event->isMainRequest();
+            }
+        );
+
+        self::assertSame('forwarded', $kernel->handle($request)->getContent());
+        self::assertSame([false, true], $types);
+        self::assertSame($request, $kernel->getApplication()->get('request'));
     }
 
     private function newKernelWithRoutes(): Kernel

@@ -129,6 +129,9 @@ routes go to the ByTIC action dispatcher. If its version supports it, the dispat
 the kernel calls that one in the same way. Both run at the end of the same middleware, in the place of
 `ActionDispatcherMiddleware`.
 
+When a ByTIC controller calls `forward()`, the kernel handles a sub-request for the new action, as Symfony does. The
+middleware does not run again for it, but the kernel events do. Listeners can check `$event->isMainRequest()`.
+
 If the application container has the `controller_resolver` and `argument_resolver` services of FrameworkBundle, the kernel
 uses them.
 

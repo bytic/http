@@ -207,6 +207,10 @@ class Kernel implements KernelInterface, TerminableInterface
 
             // Pop request from stack
             $this->popRequest();
+            $parent = $this->getCurrentRequest();
+            if ($parent !== null) {
+                $this->getApplication()->share('request', $parent);
+            }
         }
     }
 

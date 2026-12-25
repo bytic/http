@@ -2,6 +2,7 @@
 
 namespace Nip\Http\Kernel\Traits;
 
+use Nip\Dispatcher\Exceptions\ForwardException;
 use Nip\Http\Kernel\KernelEvents;
 use Nip\Http\Request\PsrRequest;
 use Nip\Http\Response\PsrResponseBridge;
@@ -81,7 +82,15 @@ trait CallsControllers
         $this->dispatchEvent($event, KernelEvents::CONTROLLER_ARGUMENTS);
         $controller = $event->getController();
 
-        $result = $this->invokeController($controller, $event->getArguments(), $request);
+        try {
+            $result = $this->invokeController($controller, $event->getArguments(), $request);
+        } catch (ForwardException $exception) {
+            if (!method_exists($exception, 'createSubRequest')) {
+                throw $exception;
+            }
+
+            return $this->handle($exception->createSubRequest($request, $controller), self::SUB_REQUEST, false);
+        }
         if ($result instanceof Response) {
             return $result;
         }
