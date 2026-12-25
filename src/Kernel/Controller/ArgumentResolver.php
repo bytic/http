@@ -3,39 +3,43 @@
 namespace Nip\Http\Kernel\Controller;
 
 use Psr\Container\ContainerInterface;
+use ReflectionFunctionAbstract;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver as SymfonyArgumentResolver;
-use Symfony\Component\HttpKernel\Controller\ArgumentValueResolverInterface;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
+use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactoryInterface;
 
 /**
  * ArgumentResolver
  *
- * This class extends Symfony's ArgumentResolver to resolve controller arguments
- * from the request in a Symfony-compliant way.
+ * Resolves controller arguments from the request with Symfony's ArgumentResolver,
+ * which is final and cannot be extended.
  */
-class ArgumentResolver extends SymfonyArgumentResolver
+class ArgumentResolver implements ArgumentResolverInterface
 {
+    private SymfonyArgumentResolver $resolver;
+
     protected ?ContainerInterface $container;
 
     /**
      * Constructor.
      *
      * @param ArgumentMetadataFactoryInterface|null $argumentMetadataFactory
-     * @param iterable<ArgumentValueResolverInterface> $argumentValueResolvers
+     * @param iterable<ValueResolverInterface> $argumentValueResolvers
      * @param ContainerInterface|null $container
      */
     public function __construct(
-        ArgumentMetadataFactoryInterface $argumentMetadataFactory = null,
+        ?ArgumentMetadataFactoryInterface $argumentMetadataFactory = null,
         iterable $argumentValueResolvers = [],
-        ContainerInterface $container = null
+        ?ContainerInterface $container = null
     ) {
-        parent::__construct(
+        $this->resolver = new SymfonyArgumentResolver(
             $argumentMetadataFactory ?? new ArgumentMetadataFactory(),
             $argumentValueResolvers
         );
-        
+
         $this->container = $container;
     }
 
@@ -44,12 +48,16 @@ class ArgumentResolver extends SymfonyArgumentResolver
      *
      * @param Request $request A Request instance
      * @param callable $controller A PHP callable
+     * @param ReflectionFunctionAbstract|null $reflector
      *
      * @return array An array of arguments to pass to the controller
      */
-    public function getArguments(Request $request, callable $controller): array
-    {
-        return parent::getArguments($request, $controller);
+    public function getArguments(
+        Request $request,
+        callable $controller,
+        ?ReflectionFunctionAbstract $reflector = null
+    ): array {
+        return $this->resolver->getArguments($request, $controller, $reflector);
     }
 
     /**

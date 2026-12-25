@@ -2,14 +2,14 @@
 
 namespace Nip\Http\Kernel;
 
-use Exception;
 use Nip\Application\ApplicationInterface;
 use Nip\Dispatcher\ActionDispatcherMiddleware;
 use Nip\Http\Kernel\Event\ExceptionEvent;
+use Nip\Http\Kernel\Event\FinishRequestEvent;
 use Nip\Http\Kernel\Event\RequestEvent;
 use Nip\Http\Kernel\Event\ResponseEvent;
 use Nip\Http\Kernel\Event\TerminateEvent;
-use Nip\Http\Kernel\Traits\HandleExceptionsTrait;
+use Nip\Http\Kernel\Middleware\ControllerMiddleware;
 use Nip\Http\Request\PsrRequest;
 use Nip\Http\Request\SymfonyRequest as BaseNipRequest;
 use Nip\Request as NipRequest;
@@ -19,6 +19,7 @@ use Nip\Http\ServerMiddleware\Traits\HasServerMiddleware;
 use Nip\Router\Middleware\RouteResolverMiddleware;
 use Nip\Router\Router;
 use Nip\Session\Middleware\StartSession;
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
@@ -35,6 +36,7 @@ use WeakMap;
  */
 class Kernel implements KernelInterface, TerminableInterface
 {
+    use Traits\CallsControllers;
     use Traits\HandleExceptions;
     use Traits\HasApplication;
     use Traits\HasEventDispatcher;
@@ -162,8 +164,9 @@ class Kernel implements KernelInterface, TerminableInterface
      *
      * @param SymfonyRequest $request
      * @param int $type
-     * @param bool $catch
+     * @param bool $catch Whether to turn exceptions into a response
      * @return Response
+     * @throws Throwable When $catch is false
      */
     public function handle(
         SymfonyRequest $request,
@@ -179,7 +182,7 @@ class Kernel implements KernelInterface, TerminableInterface
             $this->getApplication()->share('request', $request);
 
             // Dispatch REQUEST event (Symfony way)
-            $event = new RequestEvent($request, $type);
+            $event = new RequestEvent($this, $request, $type);
             $this->dispatchEvent($event, KernelEvents::REQUEST);
 
             // If a response was set during the REQUEST event, return it
@@ -192,13 +195,22 @@ class Kernel implements KernelInterface, TerminableInterface
 
             // Filter response through event system
             return $this->filterResponse($response, $request, $type);
-        } catch (Exception $e) {
-            return $this->handleThrowable($e, $request, $type, $catch);
         } catch (Throwable $e) {
+            if (!$catch) {
+                throw $e;
+            }
+
             return $this->handleThrowable($e, $request, $type, $catch);
         } finally {
+            // Dispatch FINISH_REQUEST event (Symfony way)
+            $this->dispatchEvent(new FinishRequestEvent($this, $request, $type), KernelEvents::FINISH_REQUEST);
+
             // Pop request from stack
             $this->popRequest();
+            $parent = $this->getCurrentRequest();
+            if ($parent !== null) {
+                $this->getApplication()->share('request', $parent);
+            }
         }
     }
 
@@ -239,15 +251,64 @@ class Kernel implements KernelInterface, TerminableInterface
     protected function handleRaw(Request $request, $type = self::MAIN_REQUEST)
     {
         $symfonyRequest = RequestUtility::ensureSymfony($request);
+        if ($symfonyRequest->attributes->has('_controller')) {
+            // The controller is already known, as in sub-requests made by Symfony bundles
+            return $this->callController($symfonyRequest, $type);
+        }
+
         $psrRequest = new PsrRequest($symfonyRequest, false);
-        $psrResponse = (new Dispatcher($this->middleware, $this->getApplication()->getContainer()))
+        $psrResponse = (new Dispatcher($this->middlewareFor($symfonyRequest, $type), $this->getApplication()->getContainer()))
             ->dispatch($psrRequest);
 
         if ($psrResponse instanceof Response) {
             return $psrResponse;
         }
 
-        return (new HttpFoundationFactory())->createResponse($psrResponse);
+        return $this->getResponseBridge()->toSymfony($psrResponse)
+            ?? (new HttpFoundationFactory())->createResponse($psrResponse);
+    }
+
+    /**
+     * Adds the call to Symfony controllers just before the ByTIC action dispatcher,
+     * so that both kinds of routes go through the same middleware.
+     */
+    private function middlewareFor(Request $request, int $type): array
+    {
+        $middleware = $this->middleware;
+        foreach (array_values($middleware) as $position => $item) {
+            if ($item !== ActionDispatcherMiddleware::class && !is_a($item, ActionDispatcherMiddleware::class, true)) {
+                continue;
+            }
+
+            $controllers = new ControllerMiddleware(
+                fn (ServerRequestInterface $psr) => $this->callControllerFromMiddleware($psr, $request, $type)
+            );
+            $actions = $this->prepareActionDispatcher($item, $request, $type);
+            array_splice($middleware, $position, 1, [$controllers, $actions]);
+            break;
+        }
+
+        return $middleware;
+    }
+
+    /**
+     * The dispatcher finds the ByTIC controller, and this kernel calls it. Older
+     * versions of bytic/dispatcher do both.
+     */
+    private function prepareActionDispatcher(mixed $middleware, Request $request, int $type): mixed
+    {
+        $container = $this->getApplication()->getContainer();
+        if (is_string($middleware) && $container !== null) {
+            $middleware = $container->get($middleware);
+        }
+        if (!is_object($middleware) || !method_exists($middleware, 'withControllerCaller')) {
+            return $middleware;
+        }
+
+        return $middleware->withControllerCaller(
+            fn (callable $controller, ServerRequestInterface $psr)
+                => $this->callControllerFromMiddleware($psr, $request, $type, $controller)
+        );
     }
 
     /**
@@ -263,7 +324,7 @@ class Kernel implements KernelInterface, TerminableInterface
         $request = $this->convertedRequests[$request] ?? $request;
 
         // Dispatch TERMINATE event (Symfony way)
-        $event = new TerminateEvent($request, $response);
+        $event = new TerminateEvent($this, $request, $response);
         $this->dispatchEvent($event, KernelEvents::TERMINATE);
 
         // Terminate middleware (backward compatible)
@@ -284,7 +345,7 @@ class Kernel implements KernelInterface, TerminableInterface
     protected function filterResponse(Response $response, Request $request, int $type): Response
     {
         // Dispatch RESPONSE event (Symfony way)
-        $event = new ResponseEvent($request, $response, $type);
+        $event = new ResponseEvent($this, $request, $type, $response);
         $this->dispatchEvent($event, KernelEvents::RESPONSE);
 
         return $event->getResponse();
@@ -303,7 +364,7 @@ class Kernel implements KernelInterface, TerminableInterface
     protected function handleThrowable(Throwable $e, Request $request, int $type, bool $catch): Response
     {
         // Dispatch EXCEPTION event (Symfony way)
-        $event = new ExceptionEvent($request, $e, $type);
+        $event = new ExceptionEvent($this, $request, $type, $e);
         $this->dispatchEvent($event, KernelEvents::EXCEPTION);
 
         // If a response was set during the EXCEPTION event, return it

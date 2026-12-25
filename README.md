@@ -110,10 +110,30 @@ $kernel->getEventDispatcher()->addSubscriber(new ResponseHeadersSubscriber());
 ### Available Kernel Events
 
 - `KernelEvents::REQUEST` - Dispatched at the start of request handling
-- `KernelEvents::CONTROLLER` - Dispatched before controller execution
 - `KernelEvents::RESPONSE` - Dispatched before sending the response
 - `KernelEvents::EXCEPTION` - Dispatched when an exception occurs
+- `KernelEvents::FINISH_REQUEST` - Dispatched when the request is done, also after an error
 - `KernelEvents::TERMINATE` - Dispatched after response is sent
+
+The kernel dispatches Symfony's own event objects. The classes in `Nip\Http\Kernel\Event` are other names for them, so
+a listener can use either. `kernel.controller`, `kernel.controller_arguments` and `kernel.view` are dispatched for
+Symfony controllers, and for ByTIC ones with a `bytic/dispatcher` that supports it, see below.
+
+If the application container has an `event_dispatcher` service, the kernel uses it. Listeners registered by ByTIC
+packages and Symfony bundles are then called for every request.
+
+### Symfony Controllers
+
+A route with a `_controller` calls that controller the way Symfony does, with its events and argument resolvers. Other
+routes go to the ByTIC action dispatcher. If its version supports it, the dispatcher only finds the ByTIC controller, and
+the kernel calls that one in the same way. Both run at the end of the same middleware, in the place of
+`ActionDispatcherMiddleware`.
+
+When a ByTIC controller calls `forward()`, the kernel handles a sub-request for the new action, as Symfony does. The
+middleware does not run again for it, but the kernel events do. Listeners can check `$event->isMainRequest()`.
+
+If the application container has the `controller_resolver` and `argument_resolver` services of FrameworkBundle, the kernel
+uses them.
 
 ### Middleware (Backward Compatible)
 

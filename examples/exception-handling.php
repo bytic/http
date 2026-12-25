@@ -20,8 +20,12 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Custom exception types
-class ValidationException extends \Exception {}
-class AuthenticationException extends \Exception {}
+class ValidationException extends \Exception
+{
+}
+class AuthenticationException extends \Exception
+{
+}
 
 // Exception handling subscriber
 class ExceptionHandlerSubscriber implements EventSubscriberInterface
@@ -49,7 +53,7 @@ class ExceptionHandlerSubscriber implements EventSubscriberInterface
         echo "🔴 [Exception] " . get_class($exception) . ": " . $exception->getMessage() . "\n";
 
         // Determine response format
-        $wantsJson = $request->headers->get('Accept') === 'application/json' 
+        $wantsJson = $request->headers->get('Accept') === 'application/json'
             || str_starts_with($request->getPathInfo(), '/api/');
 
         // Handle different exception types
@@ -150,15 +154,29 @@ class MyKernel extends Kernel
 echo "=== Exception Handling Example ===\n\n";
 
 // Create kernel
-$app = new class {
-    public function share($name, $value) { return $this; }
-    public function getContainer() { return new class { 
-        public function get($name) { return null; }
-        public function has($name) { return false; }
-    }; }
-    public function terminate() {}
+$app = new class () {
+    public function share($name, $value)
+    {
+        return $this;
+    }
+    public function getContainer()
+    {
+        return new class () {
+            public function get($name)
+            {
+                return null;
+            }
+            public function has($name)
+            {
+                return false;
+            }
+        };
+    }
+    public function terminate()
+    {
+    }
 };
-$router = new class {};
+$router = new class () {};
 
 $kernel = new MyKernel($app, $router);
 
@@ -172,18 +190,18 @@ $scenarios = [
 
 foreach ($scenarios as $scenario) {
     echo "\n--- Scenario: {$scenario['path']} ---\n";
-    
+
     $request = Request::create($scenario['path'], 'GET');
     $request->headers->set('Accept', 'application/json');
-    
+
     try {
         // Simulate throwing an exception during request handling
         throw $scenario['exception'];
     } catch (\Throwable $e) {
         // Handle via event system
-        $event = new ExceptionEvent($request, $e, \Symfony\Component\HttpKernel\HttpKernelInterface::MAIN_REQUEST);
+        $event = new ExceptionEvent($kernel, $request, \Symfony\Component\HttpKernel\HttpKernelInterface::MAIN_REQUEST, $e);
         $kernel->getEventDispatcher()->dispatch($event, KernelEvents::EXCEPTION);
-        
+
         if ($event->hasResponse()) {
             $response = $event->getResponse();
             echo "Response: {$response->getStatusCode()}\n";

@@ -2,60 +2,17 @@
 
 namespace Nip\Http\Kernel\Event;
 
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Throwable;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent as SymfonyExceptionEvent;
 
-/**
- * Allows to create a response for a thrown exception
- *
- * Call setResponse() to set the response that will be returned for the
- * current request. The propagation of this event is stopped as soon as a
- * response is set.
- */
-class ExceptionEvent extends RequestEvent
-{
-    protected Throwable $throwable;
-    protected bool $allowCustomResponseCode = false;
+class_alias(SymfonyExceptionEvent::class, ExceptionEvent::class);
 
-    public function __construct(Request $request, Throwable $throwable, int $requestType)
-    {
-        parent::__construct($request, $requestType);
-        $this->throwable = $throwable;
-    }
-
+if (false) {
     /**
-     * Returns the thrown exception.
-     */
-    public function getThrowable(): Throwable
-    {
-        return $this->throwable;
-    }
-
-    /**
-     * Replaces the thrown exception.
+     * Another name for Symfony's event, so that the same listeners work with ByTIC and with Symfony bundles.
      *
-     * This exception will be thrown if no response is set in the event.
+     * @see SymfonyExceptionEvent
      */
-    public function setThrowable(Throwable $exception): void
+    class ExceptionEvent extends SymfonyExceptionEvent
     {
-        $this->throwable = $exception;
-    }
-
-    /**
-     * Mark the event as allowing a custom response code.
-     */
-    public function allowCustomResponseCode(): void
-    {
-        $this->allowCustomResponseCode = true;
-    }
-
-    /**
-     * Returns whether the event allows a custom response code.
-     */
-    public function isAllowingCustomResponseCode(): bool
-    {
-        return $this->allowCustomResponseCode;
     }
 }
