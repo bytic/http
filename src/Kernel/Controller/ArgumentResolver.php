@@ -35,7 +35,7 @@ class ArgumentResolver extends SymfonyArgumentResolver
             $argumentMetadataFactory ?? new ArgumentMetadataFactory(),
             $argumentValueResolvers
         );
-        
+
         $this->container = $container;
     }
 

@@ -38,7 +38,7 @@ class RequestEventTest extends AbstractTest
             $request,
             HttpKernelInterface::MAIN_REQUEST
         );
-        
+
         $response = new Response('test');
         $event->setResponse($response);
 
@@ -50,14 +50,14 @@ class RequestEventTest extends AbstractTest
     public function testIsMainRequest()
     {
         $request = Request::create('/test');
-        
+
         $mainEvent = new RequestEvent(
             $this->createStub(HttpKernelInterface::class),
             $request,
             HttpKernelInterface::MAIN_REQUEST
         );
         $this->assertTrue($mainEvent->isMainRequest());
-        
+
         $subEvent = new RequestEvent(
             $this->createStub(HttpKernelInterface::class),
             $request,

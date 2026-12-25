@@ -63,9 +63,9 @@ class ExceptionEventTest extends AbstractTest
         );
 
         $this->assertFalse($event->isAllowingCustomResponseCode());
-        
+
         $event->allowCustomResponseCode();
-        
+
         $this->assertTrue($event->isAllowingCustomResponseCode());
     }
 
