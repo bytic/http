@@ -187,16 +187,19 @@ class Handler
 
     /**
      * @param Throwable $e
-     * @return ResponseInterface
+     * @return string
      */
-    protected function renderExceptionWithWhoops(Throwable $e)
+    protected function renderExceptionWithWhoops(Throwable $e): string
     {
         $whoops = new Whoops();
         $whoops->allowQuit(false);
         $whoops->writeToOutput(false);
-        $whoops->pushHandler(new PrettyPageHandler());
+        $handler = new PrettyPageHandler();
+        // The page is part of the response, also when PHP runs as a command line server
+        $handler->handleUnconditionally(true);
+        $whoops->pushHandler($handler);
 
-        return ResponseFactory::make($whoops->handleException($e));
+        return $whoops->handleException($e);
     }
 
     /**

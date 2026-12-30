@@ -21,6 +21,9 @@ class HttpTest extends AbstractTest
      */
     protected $tester;
 
+    /**
+     * @dataProvider getBaseUrlData
+     */
     #[DataProvider('getBaseUrlData')]
     public function testGetBaseUrl($uri, $server, $expectedBaseUrl, $expectedPathInfo)
     {

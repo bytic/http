@@ -228,7 +228,6 @@ trait PsrBridgeTrait
     {
         $new = $this->withPsrRequest($this->psrRequest()->withBody($body));
         $new->psrBodyChanged = true;
-        $new->json = null;
         return $new;
     }
 

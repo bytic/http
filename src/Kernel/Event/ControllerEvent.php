@@ -2,51 +2,17 @@
 
 namespace Nip\Http\Kernel\Event;
 
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\Event\ControllerEvent as SymfonyControllerEvent;
 
-/**
- * Allows filtering of a controller callable
- *
- * You can call getController() to retrieve the current controller. With
- * setController() you can set a new controller that is used in the processing
- * of the request.
- *
- * Controllers should be callables.
- */
-class ControllerEvent extends KernelEvent
-{
-    /**
-     * @var callable|null
-     */
-    protected $controller;
+class_alias(SymfonyControllerEvent::class, ControllerEvent::class);
 
+if (false) {
     /**
-     * @param callable|null $controller
-     */
-    public function __construct(Request $request, int $requestType, $controller = null)
-    {
-        parent::__construct($request, $requestType);
-        $this->controller = $controller;
-    }
-
-    /**
-     * Returns the current controller.
+     * Another name for Symfony's event, so that the same listeners work with ByTIC and with Symfony bundles.
      *
-     * @return callable|null
+     * @see SymfonyControllerEvent
      */
-    public function getController()
+    class ControllerEvent extends SymfonyControllerEvent
     {
-        return $this->controller;
-    }
-
-    /**
-     * Sets a new controller.
-     *
-     * @param callable $controller
-     */
-    public function setController($controller): void
-    {
-        $this->controller = $controller;
     }
 }

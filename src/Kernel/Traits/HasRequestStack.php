@@ -23,10 +23,27 @@ trait HasRequestStack
     public function getRequestStack(): RequestStack
     {
         if ($this->requestStack === null) {
-            $this->requestStack = new RequestStack();
+            $this->requestStack = $this->createRequestStack();
         }
 
         return $this->requestStack;
+    }
+
+    /**
+     * Uses the stack of the container when it is a ByTIC one, so that other
+     * services see the current request.
+     */
+    protected function createRequestStack(): RequestStack
+    {
+        $container = method_exists($this, 'getContainer') ? $this->getContainer() : null;
+        if ($container !== null && $container->has('request_stack')) {
+            $requestStack = $container->get('request_stack');
+            if ($requestStack instanceof RequestStack) {
+                return $requestStack;
+            }
+        }
+
+        return new RequestStack();
     }
 
     /**

@@ -2,31 +2,17 @@
 
 namespace Nip\Http\Kernel\Event;
 
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\Event\TerminateEvent as SymfonyTerminateEvent;
 
-/**
- * Allows to execute logic after a response was sent
- *
- * Since the response was already sent to the client, the response cannot be
- * changed.
- */
-class TerminateEvent extends KernelEvent
-{
-    protected Response $response;
+class_alias(SymfonyTerminateEvent::class, TerminateEvent::class);
 
-    public function __construct(Request $request, Response $response, int $requestType = HttpKernelInterface::MAIN_REQUEST)
-    {
-        parent::__construct($request, $requestType);
-        $this->response = $response;
-    }
-
+if (false) {
     /**
-     * Returns the response for the current request.
+     * Another name for Symfony's event, so that the same listeners work with ByTIC and with Symfony bundles.
+     *
+     * @see SymfonyTerminateEvent
      */
-    public function getResponse(): Response
+    class TerminateEvent extends SymfonyTerminateEvent
     {
-        return $this->response;
     }
 }

@@ -19,6 +19,9 @@ use Symfony\Component\Routing\Exception\ResourceNotFoundException;
  */
 class HandlerTest extends AbstractTest
 {
+    /**
+     * @dataProvider dataIsDebug
+     */
     #[DataProvider('dataIsDebug')]
     public function testIsDebug($value, $debug)
     {
@@ -67,12 +70,23 @@ class HandlerTest extends AbstractTest
         self::assertSame('GET, HEAD', $response->headers->get('Allow'));
     }
 
-    private function renderException(\Throwable $exception, string $accept = 'application/json')
+    public function testDebugPageContainsOnlyHtml(): void
     {
+        $response = $this->renderException(new \RuntimeException('oops'), 'text/html', true);
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertStringStartsWith('<!DOCTYPE', ltrim($response->getContent()));
+    }
+
+    private function renderException(
+        \Throwable $exception,
+        string $accept = 'application/json',
+        bool $debug = false
+    ) {
         $container = new Container();
         Container::setInstance($container);
         \Nip\Container\Utility\Container::container(true);
-        $container->set('config', new Config(['app' => ['debug' => false]]));
+        $container->set('config', new Config(['app' => ['debug' => $debug]]));
 
         $request = Request::create('/', 'GET', [], [], [], ['HTTP_ACCEPT' => $accept]);
 

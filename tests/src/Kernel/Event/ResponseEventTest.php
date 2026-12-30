@@ -18,7 +18,12 @@ class ResponseEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         $response = new Response('test');
-        $event = new ResponseEvent($request, $response, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ResponseEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $response
+        );
 
         $this->assertSame($request, $event->getRequest());
         $this->assertSame($response, $event->getResponse());
@@ -29,7 +34,12 @@ class ResponseEventTest extends AbstractTest
     {
         $request = Request::create('/test');
         $response = new Response('test');
-        $event = new ResponseEvent($request, $response, HttpKernelInterface::MAIN_REQUEST);
+        $event = new ResponseEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $response
+        );
 
         $newResponse = new Response('new test');
         $event->setResponse($newResponse);

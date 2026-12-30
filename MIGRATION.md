@@ -217,7 +217,7 @@ class AuthenticationSubscriberTest extends TestCase
     {
         $subscriber = new AuthenticationSubscriber();
         $request = Request::create('/api/user');
-        $event = new RequestEvent($request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new RequestEvent($this->createMock(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
         
         $subscriber->onKernelRequest($event);
         

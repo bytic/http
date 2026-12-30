@@ -84,7 +84,8 @@ trait HasControllerResolver
      */
     protected function createControllerResolver(): ControllerResolverInterface
     {
-        return new ControllerResolver();
+        return $this->getServiceOf('controller_resolver', ControllerResolverInterface::class)
+            ?? new ControllerResolver();
     }
 
     /**
@@ -94,11 +95,30 @@ trait HasControllerResolver
      */
     protected function createArgumentResolver(): ArgumentResolverInterface
     {
-        $container = method_exists($this, 'getApplication') 
-            ? $this->getApplication()->getContainer() 
+        $service = $this->getServiceOf('argument_resolver', ArgumentResolverInterface::class);
+        if ($service !== null) {
+            return $service;
+        }
+
+        $container = method_exists($this, 'getApplication')
+            ? $this->getApplication()->getContainer()
             : null;
 
         return new ArgumentResolver(null, [], $container);
+    }
+
+    /**
+     * The service of FrameworkBundle, when it is available.
+     */
+    private function getServiceOf(string $id, string $type): ?object
+    {
+        $container = method_exists($this, 'getApplication') ? $this->getApplication()->getContainer() : null;
+        if ($container === null || !$container->has($id)) {
+            return null;
+        }
+        $service = $container->get($id);
+
+        return $service instanceof $type ? $service : null;
     }
 
     /**

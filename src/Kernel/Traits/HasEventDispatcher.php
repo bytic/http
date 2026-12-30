@@ -2,6 +2,14 @@
 
 namespace Nip\Http\Kernel\Traits;
 
+use Nip\Http\Kernel\Event\ControllerEvent;
+use Nip\Http\Kernel\Event\ExceptionEvent;
+use Nip\Http\Kernel\Event\FinishRequestEvent;
+use Nip\Http\Kernel\Event\KernelEvent;
+use Nip\Http\Kernel\Event\RequestEvent;
+use Nip\Http\Kernel\Event\ResponseEvent;
+use Nip\Http\Kernel\Event\TerminateEvent;
+use Nip\Http\Kernel\Event\ViewEvent;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\EventDispatcher\Event;
@@ -44,7 +52,10 @@ trait HasEventDispatcher
     }
 
     /**
-     * Create a new event dispatcher instance.
+     * Create the event dispatcher instance.
+     *
+     * The dispatcher of the container is used when there is one, so that the
+     * listeners of ByTIC packages and Symfony bundles are called.
      *
      * This method can be overridden to use a custom event dispatcher
      * or to configure the dispatcher (e.g., add subscribers).
@@ -53,7 +64,10 @@ trait HasEventDispatcher
      */
     protected function createEventDispatcher(): EventDispatcherInterface
     {
-        $dispatcher = new EventDispatcher();
+        $container = method_exists($this, 'getContainer') ? $this->getContainer() : null;
+        $dispatcher = $container !== null && $container->has('event_dispatcher')
+            ? $container->get('event_dispatcher')
+            : new EventDispatcher();
 
         // Register any boot subscribers
         $this->registerEventSubscribers($dispatcher);
@@ -74,6 +88,28 @@ trait HasEventDispatcher
     }
 
     /**
+     * PHP does not autoload the types of parameters, so the ByTIC names of the
+     * events must be known before a listener that uses them is called.
+     */
+    private function loadEventAliases(): void
+    {
+        foreach (
+            [
+                KernelEvent::class,
+                RequestEvent::class,
+                ControllerEvent::class,
+                ViewEvent::class,
+                ResponseEvent::class,
+                ExceptionEvent::class,
+                FinishRequestEvent::class,
+                TerminateEvent::class,
+            ] as $class
+        ) {
+            class_exists($class);
+        }
+    }
+
+    /**
      * Dispatch an event to all registered listeners.
      *
      * @param Event $event The event to pass to the listeners
@@ -82,6 +118,8 @@ trait HasEventDispatcher
      */
     protected function dispatchEvent(Event $event, ?string $eventName = null): Event
     {
+        $this->loadEventAliases();
+
         return $this->getEventDispatcher()->dispatch($event, $eventName);
     }
 }
