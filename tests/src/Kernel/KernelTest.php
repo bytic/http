@@ -18,6 +18,7 @@ use Nip\Http\Tests\AbstractTest;
 use Nip\Http\Tests\Fixtures\Application;
 use Nip\Router\Router;
 use Nyholm\Psr7\Response as PsrResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -325,6 +326,7 @@ class KernelTest extends AbstractTest
     /**
      * @dataProvider dataLoggers
      */
+    #[DataProvider('dataLoggers')]
     public function testExceptionIsReported(string $id): void
     {
         $app = new Application();
