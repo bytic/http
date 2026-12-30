@@ -3,6 +3,8 @@
 namespace Nip\Http\Tests\Kernel;
 
 use Mockery;
+use Nip\Config\Config;
+use Nip\Container\Container;
 use Nip\Dispatcher\ActionDispatcherMiddleware;
 use Nip\Dispatcher\Exceptions\ForwardException;
 use Nip\Http\Kernel\Event\FinishRequestEvent;
@@ -16,10 +18,13 @@ use Nip\Http\Tests\AbstractTest;
 use Nip\Http\Tests\Fixtures\Application;
 use Nip\Router\Router;
 use Nyholm\Psr7\Response as PsrResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
@@ -29,6 +34,7 @@ use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent as SymfonyResponseEvent;
 use Symfony\Component\HttpKernel\Event\ViewEvent;
 use Symfony\Component\HttpKernel\Exception\ControllerDoesNotReturnResponseException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\TerminableInterface;
 
 class KernelTest extends AbstractTest
@@ -281,6 +287,98 @@ class KernelTest extends AbstractTest
         self::assertSame('yes', $response->headers->get('X-Middleware'));
         self::assertSame([['show', ['7']]], $controller->calls);
         self::assertSame([$controller, 'show'], $event->getController());
+    }
+
+    public function testMethodThatIsNotAnActionIsNotFound(): void
+    {
+        $controller = new class () {
+            public function acceptsAction(string $method): bool
+            {
+                return $method === 'show';
+            }
+
+            public function callAction($method, $parameters = [])
+            {
+                return new Response('called');
+            }
+
+            public function show(string $id)
+            {
+            }
+
+            public function setLayout($layout)
+            {
+            }
+        };
+        $kernel = $this->newKernelWithRoutes();
+        $request = fn (string $method) => SymfonyRequest::create('/any')->duplicate(
+            attributes: ['_controller' => [$controller, $method], 'id' => '5']
+        );
+
+        $response = $kernel->handle($request('show'), Kernel::SUB_REQUEST, false);
+        self::assertSame('called', $response->getContent());
+
+        // Without the check this is an error about the missing argument $layout
+        $this->expectException(NotFoundHttpException::class);
+        $kernel->handle($request('setLayout'), Kernel::SUB_REQUEST, false);
+    }
+
+    /**
+     * @dataProvider dataLoggers
+     */
+    #[DataProvider('dataLoggers')]
+    public function testExceptionIsReported(string $id): void
+    {
+        $app = new Application();
+        $logger = new class () extends AbstractLogger {
+            public array $messages = [];
+
+            public function log($level, $message, array $context = []): void
+            {
+                $this->messages[] = $level . ': ' . strtok((string) $message, "\n");
+            }
+        };
+        $kernel = $this->newFailingKernel($app);
+        $app->share($id, $logger);
+
+        $kernel->handle(SymfonyRequest::create('/foo'));
+
+        self::assertCount(1, $logger->messages);
+        self::assertStringContainsString('failed', $logger->messages[0]);
+    }
+
+    public static function dataLoggers(): array
+    {
+        return [['log'], ['logger'], [LoggerInterface::class]];
+    }
+
+    public function testExceptionIsReportedWithoutALogger(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'log');
+        $previous = ini_set('error_log', $file);
+
+        try {
+            $response = $this->newFailingKernel(new Application())->handle(SymfonyRequest::create('/foo'));
+            self::assertSame(500, $response->getStatusCode());
+            self::assertStringContainsString('RuntimeException: failed', file_get_contents($file));
+        } finally {
+            ini_set('error_log', (string) $previous);
+            unlink($file);
+        }
+    }
+
+    private function newFailingKernel(Application $app): Kernel
+    {
+        Container::setInstance($app->getContainer());
+        \Nip\Container\Utility\Container::container(true);
+        $app->share('config', new Config(['app' => ['debug' => false]]));
+        $kernel = new Kernel($app, Mockery::mock(Router::class));
+        $kernel->getEventDispatcher()->addListener(
+            KernelEvents::REQUEST,
+            fn () => throw new \RuntimeException('failed')
+        );
+
+        return $kernel;
     }
 
     public function testForwardOfByticControllersIsASubRequest(): void

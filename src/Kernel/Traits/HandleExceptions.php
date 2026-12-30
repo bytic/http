@@ -8,6 +8,7 @@ use Nip\Http\Response\Response;
 use Nip\Request;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -24,7 +25,22 @@ trait HandleExceptions
      */
     protected function reportException(Throwable $e)
     {
-        app('log')->error($e);
+        foreach (['log', 'logger', LoggerInterface::class] as $id) {
+            try {
+                $logger = app()->has($id) ? app($id) : null;
+                if (is_object($logger) && ($id === 'log' || $logger instanceof LoggerInterface)) {
+                    $id === 'log'
+                        ? $logger->error($e)
+                        : $logger->error($e->getMessage(), ['exception' => $e]);
+
+                    return;
+                }
+            } catch (Throwable) {
+                // A broken logger must not hide the exception that it should report
+            }
+        }
+
+        error_log((string) $e);
     }
 
     /**
