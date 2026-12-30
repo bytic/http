@@ -69,9 +69,14 @@ trait CallsControllers
             );
         }
 
+        $this->assertControllerAcceptsAction($controller, $request);
+
         $event = new ControllerEvent($this, $controller, $request, $type);
         $this->dispatchEvent($event, KernelEvents::CONTROLLER);
-        $controller = $event->getController();
+        if ($event->getController() !== $controller) {
+            $controller = $event->getController();
+            $this->assertControllerAcceptsAction($controller, $request);
+        }
 
         $arguments = $this->getArgumentResolver()->getArguments(
             $request,
@@ -114,6 +119,23 @@ trait CallsControllers
             __FILE__,
             __LINE__
         );
+    }
+
+    /**
+     * The action can come from the URL. A method that is not an action has to give a 404,
+     * and not an error about arguments that the request does not have.
+     */
+    private function assertControllerAcceptsAction(callable $controller, Request $request): void
+    {
+        if (!is_array($controller) || !is_object($controller[0]) || !method_exists($controller[0], 'acceptsAction')) {
+            return;
+        }
+
+        if (!$controller[0]->acceptsAction((string) $controller[1])) {
+            throw new NotFoundHttpException(
+                sprintf('Unable to find the controller for path "%s".', $request->getPathInfo())
+            );
+        }
     }
 
     /**
