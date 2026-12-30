@@ -71,6 +71,11 @@ $response->send();
 $kernel->terminate($request, $response);
 ```
 
+The kernel implements Symfony's `HttpKernelInterface` and `TerminableInterface`, so it can also be
+returned from a front controller run by [`symfony/runtime`](https://symfony.com/doc/current/components/runtime.html).
+Applications should return `Nip\Application\Kernel` from `bytic/application`, which bootstraps the
+application and then delegates to this kernel. See the `bytic/application` README for the `public/index.php` file.
+
 ### Event Subscribers (Symfony Way)
 
 ```php

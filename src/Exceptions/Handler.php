@@ -13,6 +13,10 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Exception\MethodNotAllowedException;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Throwable;
 use Whoops\Handler\PrettyPageHandler;
 use Whoops\Run as Whoops;
@@ -62,15 +66,23 @@ class Handler
      */
     protected function prepareException(Throwable $e)
     {
-//        if ($e instanceof ModelNotFoundException) {
-//            $e = new NotFoundHttpException($e->getMessage(), $e);
-//        } elseif ($e instanceof AuthorizationException) {
-//            $e = new AccessDeniedHttpException($e->getMessage(), $e);
-//        } elseif ($e instanceof TokenMismatchException) {
-//            $e = new HttpException(419, $e->getMessage(), $e);
-//        } elseif ($e instanceof SuspiciousOperationException) {
-//            $e = new NotFoundHttpException('Bad hostname provided.', $e);
-//        }
+        // Same conversion as Symfony's RouterListener
+        if ($e instanceof ResourceNotFoundException) {
+            return new NotFoundHttpException($e->getMessage(), $e);
+        }
+        if ($e instanceof MethodNotAllowedException) {
+            return new MethodNotAllowedHttpException($e->getAllowedMethods(), $e->getMessage(), $e);
+        }
+
+        //        if ($e instanceof ModelNotFoundException) {
+        //            $e = new NotFoundHttpException($e->getMessage(), $e);
+        //        } elseif ($e instanceof AuthorizationException) {
+        //            $e = new AccessDeniedHttpException($e->getMessage(), $e);
+        //        } elseif ($e instanceof TokenMismatchException) {
+        //            $e = new HttpException(419, $e->getMessage(), $e);
+        //        } elseif ($e instanceof SuspiciousOperationException) {
+        //            $e = new NotFoundHttpException('Bad hostname provided.', $e);
+        //        }
 
         return $e;
     }
@@ -84,12 +96,16 @@ class Handler
      */
     protected function prepareJsonResponse($request, Throwable $e)
     {
-        return new JsonResponse(
+        $response = new JsonResponse(
             $this->convertExceptionToArray($e),
             $this->isHttpException($e) ? $e->getStatusCode() : 500,
-            $this->isHttpException($e) ? $e->getHeaders() : [],
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+            $this->isHttpException($e) ? $e->getHeaders() : []
         );
+        $response->setEncodingOptions(
+            $response->getEncodingOptions() | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+        );
+
+        return $response;
     }
 
     /**
@@ -175,7 +191,7 @@ class Handler
      */
     protected function renderExceptionWithWhoops(Throwable $e)
     {
-        $whoops = new Whoops;
+        $whoops = new Whoops();
         $whoops->allowQuit(false);
         $whoops->writeToOutput(false);
         $whoops->pushHandler(new PrettyPageHandler());
@@ -205,14 +221,14 @@ class Handler
      */
     protected function renderHttpException(HttpExceptionInterface $e)
     {
-//        $this->registerErrorViewPaths();
-//
-//        if (view()->exists($view = $this->getHttpExceptionView($e))) {
-//            return response()->view($view, [
-//                'errors' => new ViewErrorBag,
-//                'exception' => $e,
-//            ], $e->getStatusCode(), $e->getHeaders());
-//        }
+        //        $this->registerErrorViewPaths();
+        //
+        //        if (view()->exists($view = $this->getHttpExceptionView($e))) {
+        //            return response()->view($view, [
+        //                'errors' => new ViewErrorBag,
+        //                'exception' => $e,
+        //            ], $e->getStatusCode(), $e->getHeaders());
+        //        }
 
         return $this->convertExceptionToResponse($e);
     }
