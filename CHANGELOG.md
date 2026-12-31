@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kernel.controller_arguments` and `kernel.view` events
 - ByTIC controllers get the same events and arguments, with a version of `bytic/dispatcher` that supports it
 - `forward()` in ByTIC controllers is a sub-request, as in Symfony
+- With `bytic/orm` 2.2, controllers can ask for a record of the route: `show(Post $post)`
 - Fixed `ArgumentResolver`, which could not be loaded because it extended a final class of Symfony
 
 #### Event System (Symfony-compliant)

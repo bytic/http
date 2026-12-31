@@ -4,7 +4,9 @@ namespace Nip\Http\Kernel\Traits;
 
 use Nip\Http\Kernel\Controller\ArgumentResolver;
 use Nip\Http\Kernel\Controller\ControllerResolver;
+use Nip\Records\Symfony\HttpKernel\RecordValueResolver;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver as SymfonyArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
 use Symfony\Component\HttpKernel\Controller\ControllerResolverInterface;
 
@@ -104,7 +106,14 @@ trait HasControllerResolver
             ? $this->getApplication()->getContainer()
             : null;
 
-        return new ArgumentResolver(null, [], $container);
+        // An empty list means Symfony's own resolvers
+        $resolvers = [];
+        if (class_exists(RecordValueResolver::class)) {
+            // Loads the records of bytic/orm that a controller asks for
+            $resolvers = [new RecordValueResolver(), ...SymfonyArgumentResolver::getDefaultArgumentValueResolvers()];
+        }
+
+        return new ArgumentResolver(null, $resolvers, $container);
     }
 
     /**
